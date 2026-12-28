@@ -18,9 +18,15 @@ _IDENTITY_MASK = int(
   | HyundaiFlags.CAMERA_SCC
 )
 CLASSIC_LONG_IDS = frozenset(identity for identity in CLASSIC_SCC_IDS if not int(identity.config.flags) & _EXCLUDED)
+# HYUNDAI_KONA_EV_2022 is a CAMERA_SCC car, but it shares the classic-long physical
+# transport exactly: bus-0 TCS13/CLU11 main sources and the bus-2 camera-SCC long
+# TX routing already used by its ordinary longitudinal mode. Opt in this exact
+# fingerprint only; other CAMERA_SCC cars remain excluded from the long profile.
+CLASSIC_LONG_IDS |= frozenset((CAR.HYUNDAI_KONA_EV_2022,))
 REFRESH_LONG_IDS = frozenset((CAR.HYUNDAI_ELANTRA_2024, CAR.HYUNDAI_ELANTRA_HEV_2024))
 REFRESH_LONG_AOL_WORDS = frozenset((0x840C, 0x840E, 0x8C0C, 0x8C0E))
-LONG_AOL_WORDS = REFRESH_LONG_AOL_WORDS | frozenset(AOL_MARKER | 4 | gas | limits | lda for gas in (0, 1, 2) for limits in (0, 64) for lda in (0, 2048))
+LONG_AOL_WORDS = REFRESH_LONG_AOL_WORDS | frozenset(
+  AOL_MARKER | 4 | gas | limits | lda | camera for gas in (0, 1, 2) for limits in (0, 64) for lda in (0, 2048) for camera in (0, 8))
 
 
 def ordinary_word(cp):

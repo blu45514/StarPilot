@@ -7,7 +7,7 @@ from opendbc.car.hyundai.carcontroller import classic_aol_dash_enabled
 from opendbc.car.hyundai.tests.test_elantra_long_aol_dash import controller, step
 from opendbc.car.hyundai.values import CAR, DBC
 
-IDENTITIES = [CAR.HYUNDAI_SONATA, CAR.HYUNDAI_SONATA_HYBRID, CAR.KIA_NIRO_EV, CAR.HYUNDAI_KONA_EV]
+IDENTITIES = [CAR.HYUNDAI_SONATA, CAR.HYUNDAI_SONATA_HYBRID, CAR.KIA_NIRO_EV, CAR.HYUNDAI_KONA_EV, CAR.HYUNDAI_KONA_EV_2022]
 
 
 def parser(identity):
@@ -93,6 +93,11 @@ def test_long_profile_display_packets_are_accepted_with_lateral_only_native_perm
     _, packets = step(ci, structs.CarControl(enabled=False, latActive=True), can)
     assert can.vl['LFAHDA_MFC']['LFA_Icon_State'] == 2
     for address, data, bus in packets:
+      # The camera-SCC long TX set excludes the periodic radar tester-present
+      # packet (0x7D0) the controller emits in ordinary long mode; the panda
+      # relay blocks it there too. It is not a display/actuation packet.
+      if identity == CAR.HYUNDAI_KONA_EV_2022 and address == 0x7D0:
+        continue
       assert case.safety.safety_tx_hook(make_CANPacket(address, bus, data))
   finally:
     case.tearDown()

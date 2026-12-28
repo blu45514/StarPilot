@@ -45,6 +45,22 @@ def test_actual_final_factory_state_and_exact_marked_configuration(identity, lda
   assert not qualified(release)
 
 
+@pytest.mark.parametrize('lda,word', [(False, 0x44D), (True, 0xC4D)])
+def test_kona_ev_2022_camera_scc_long_aol_factory_profile(lda, word):
+  cp = params(CAR.HYUNDAI_KONA_EV_2022, lda=lda)
+  assert cp.carFingerprint == CAR.HYUNDAI_KONA_EV_2022
+  assert cp.openpilotLongitudinalControl and not cp.pcmCruise
+  assert qualified(cp)
+  policy = policy_for(cp)
+  assert policy.intent_supported and policy.settings_supported and policy.runtime_supported and policy.normal_runtime_supported
+  assert policy.cruise_main_required and policy.explicit_latch
+  assert aol_word(cp) == word
+  cp.safetyConfigs[0].safetyParam |= policy.safety_param_addition
+  cp.alternativeExperience |= policy.alternative_experience_addition
+  assert int(cp.safetyConfigs[0].safetyParam) == word
+  assert native_accepts(cp, int(cp.safetyConfigs[0].safetyModel.raw), word)
+
+
 @pytest.mark.parametrize('identity', (CAR.GENESIS_G80, CAR.KIA_XCEED_PHEV))
 def test_unqualified_legacy_prepared_owner_and_camera_topologies_excluded(identity):
   assert not qualified(params(identity))

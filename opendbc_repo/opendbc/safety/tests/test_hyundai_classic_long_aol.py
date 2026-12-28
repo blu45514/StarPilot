@@ -68,6 +68,35 @@ class TestHyundaiClassicLongAol(ClassicLongAolFixture):
       self.safety.set_aol_test_heartbeat(False)
       self.assertEqual(self.request(3), 0)
 
+  def test_camera_scc_long_physical_main_grants_lateral_only(self):
+    # 0x44D / 0xC4D: MARKER | LONG | CAMERA_SCC | EV_GAS | ALT_LIMITS (+ LDA)
+    for word in (0x44D, 0xC4D):
+      self.reset(word)
+      for _ in range(6):
+        self.feed(word)
+      self.feed(word, main=True)
+      expected = 0 if self.release else 1
+      self.assertEqual(self.request(3), expected)
+      self.assertFalse(self.safety.get_controls_allowed())
+
+  def test_camera_scc_long_set_resume_capture_and_cancel_keep_longitudinal_physical(self):
+    if self.release:
+      self.skipTest('Current classic OP-long is DEBUG-only')
+    for word in (0x44D, 0xC4D):
+      for button in (1, 2):
+        self.reset(word)
+        for _ in range(6):
+          self.feed(word)
+        self.feed(word, button=button)
+        self.feed(word)
+        self.assertTrue(self.safety.get_controls_allowed())
+        self.assertEqual(self.request(3), 3)
+        self.feed(word, button=4)
+        self.assertFalse(self.safety.get_controls_allowed())
+        self.assertEqual(self.request(3), 1)
+        self.safety.set_aol_test_heartbeat(False)
+        self.assertEqual(self.request(3), 0)
+
   def test_tcs_fault_and_expiry_revoke_without_disabled_scc_requirement(self):
     if self.release:
       self.skipTest('Current classic OP-long is DEBUG-only')
@@ -88,7 +117,7 @@ class TestHyundaiClassicLongAol(ClassicLongAolFixture):
   def test_release_marked_long_has_zero_tx_and_existing_unmarked_is_unchanged(self):
     if not self.release:
       self.skipTest('Explicit release marked-owner boundary')
-    for word in (0x404, 0xC04, 0x405, 0xC05, 0x406, 0xC06, 0x444, 0xC44, 0x445, 0xC45, 0x446, 0xC46):
+    for word in (0x404, 0xC04, 0x405, 0xC05, 0x406, 0xC06, 0x444, 0xC44, 0x445, 0xC45, 0x446, 0xC46, 0x44D, 0xC4D):
       self.reset(word)
       self.assertEqual(self.request(3), 0)
       for name, values in (('LKAS11', {'CR_Lkas_StrToqReq': 0, 'CF_Lkas_ActToi': 0}), ('SCC12', {'ACCMode': 0, 'aReqRaw': 0, 'aReqValue': 0})):

@@ -32,9 +32,13 @@ static bool legacy_long_aol_param(uint16_t param) {
   return (param == 0xE902U) || (param == 0xE903U) || (param == 0xE912U) || (param == 0xE913U);
 }
 
+// The 0xF3B0 mask permits the CAMERA_SCC bit (0x8): classic camera-SCC long cars
+// (e.g. Kona EV 2022) keep the same bus-0 TCS13/CLU11 main sources as other
+// classic-long cars; only their SCC TX routing differs, already selected by
+// HYUNDAI_PARAM_CAMERA_SCC in hyundai_common_init.
 static bool classic_long_aol_param(uint16_t param) {
   return (param == 0x840CU) || (param == 0x840EU) || (param == 0x8C0CU) || (param == 0x8C0EU) ||
-         (((param & 0x0404U) == 0x0404U) && ((param & 0xF3B8U) == 0U) && ((param & 3U) != 3U));
+         (((param & 0x0404U) == 0x0404U) && ((param & 0xF3B0U) == 0U) && ((param & 3U) != 3U));
 }
 
 static bool classic_scc_aol_param(uint16_t param) {
