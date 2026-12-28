@@ -101,9 +101,10 @@ class BuildMetadata:
 
   @property
   def standard_startup(self) -> bool:
-    starpilot_origins = ('github.com/starpilothq/starpilot', 'github.com/firestar5683/starpilot', 'gitlab.com/starpilothq/starpilot')
+    starpilot_origins = ('github.com/starpilothq/starpilot', 'github.com/firestar5683/starpilot', 'gitlab.com/starpilothq/starpilot',
+                         'github.com/blu45514/starpilot')
     if self.openpilot.git_normalized_origin.lower() in starpilot_origins:
-      return self.channel in ('stable', 'StarPilot', 'Dom', 'testing')
+      return self.channel in ('stable', 'StarPilot', 'Dom', 'testing', 'kona-ev-2022-long-aol')
     return self.openpilot.comma_remote and self.tested_channel
 
   @property
