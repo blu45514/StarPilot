@@ -81,6 +81,12 @@ def native_accepts(cp, model, param):
 
 
 def independent_buttons_qualified(cp, *, marked_only=True):
+  # The 0xC0C..0xC4E words are the CAMERA_SCC-bit (0x8) equivalents of the
+  # 0xC04..0xC46 LDA words above, for classic camera-SCC long cars (e.g.
+  # Kona EV 2022, aol_word 0xC4D with LDA): their cancel button is likewise
+  # independent of the LKAS/LDA toggle, so an unmapped cancel must not
+  # clear the AOL latch.
   return bool(cp.carFingerprint in CLASSIC_LONG_IDS | REFRESH_LONG_IDS and qualified(cp, marked_only=marked_only) and
               cp.alternativeExperience in ((AOL_EXPERIENCE,) if marked_only else (0, AOL_EXPERIENCE)) and
-              aol_word(cp) in REFRESH_LONG_AOL_WORDS | {0xC04, 0xC05, 0xC06, 0xC44, 0xC45, 0xC46})
+              aol_word(cp) in REFRESH_LONG_AOL_WORDS | {0xC04, 0xC05, 0xC06, 0xC44, 0xC45, 0xC46,
+                                                        0xC0C, 0xC0D, 0xC0E, 0xC4C, 0xC4D, 0xC4E})

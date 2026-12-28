@@ -75,6 +75,34 @@ def test_sonata_scope_never_promotes_other_classic_contracts(case):
   assert independent_buttons_qualified(cp) == (case == 'exact')
 
 
+def test_kona_ev_2022_camera_scc_cancel_preserves_aol_latch():
+  cp = params(CAR.HYUNDAI_KONA_EV_2022, lda=True)
+  cp.safetyConfigs[0].safetyParam = 0xC4D
+  cp.alternativeExperience = 32
+  assert independent_buttons_qualified(cp)
+  owner = create_intent(cp, AolSettings(True, 0., 9, 0, (0, 0, 0), (0, 0, 0), lkas_unassigned=False))
+  assert owner.independent_cruise_buttons
+  state = structs.CarState(canValid=True, gearShifter='drive')
+  state.cruiseState.available = True
+  owner.update(state, now_ns=1)
+  state.buttonEvents = [structs.CarState.ButtonEvent(type='lkas', pressed=True)]
+  owner.update(state, now_ns=2)
+  assert owner.allowed_latch
+  state.buttonEvents = [structs.CarState.ButtonEvent(type='lkas', pressed=False)]
+  owner.update(state, now_ns=3)
+  original_edge = owner._last_latch_edge_ns
+  # Unmapped cancel must not clear AOL; only the LKAS toggle turns it off.
+  state.buttonEvents = [structs.CarState.ButtonEvent(type='cancel', pressed=True)]
+  owner.update(state, now_ns=4)
+  assert owner.allowed_latch
+  assert owner._last_latch_edge_ns == original_edge
+  state.buttonEvents = [structs.CarState.ButtonEvent(type='cancel', pressed=False)]
+  owner.update(state, now_ns=5)
+  state.buttonEvents = [structs.CarState.ButtonEvent(type='lkas', pressed=True)]
+  owner.update(state, now_ns=6)
+  assert not owner.allowed_latch
+
+
 @pytest.mark.parametrize('role', ['marked', 'unmarked', 'wrong_bus', 'expired_receipt', 'foreign_state'])
 def test_sonata_cancel_source_requires_current_real_parser_batch(role):
   cp = marked() if role != 'unmarked' else params(CAR.HYUNDAI_SONATA, lda=True)
