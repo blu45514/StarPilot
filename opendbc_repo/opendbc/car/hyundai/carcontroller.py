@@ -191,10 +191,7 @@ class CarController(CarControllerBase):
     self.canfd_torque_aol_status = (qualified_canfd_stock_aol(CP) or qualified_canfd_long_aol(CP))
     self.ccnc_fault_ownership_required = preserves_stock_lfa(CP)
     self.canfd_dash_icons = CanFDDashIcons() if ioniq6_status or self.canfd_torque_aol_status else None
-    # Created lazily on first lateral activity in update(), not at init:
-    # switching icon sourcing mid-boot coincides with a transient FCA
-    # cluster warning, while idle icon values are identical to stock.
-    self.classic_dash_icons = None
+    self.classic_dash_icons = CanFDDashIcons() if classic_aol_dash_enabled(CP) else None
     self.classic_lfa_icon = None
     self.i30_hud_owned = False
     self.ioniq6_bsm_counter = 0
@@ -224,9 +221,7 @@ class CarController(CarControllerBase):
       return actuators.as_builder(), []
     hud_control = CC.hudControl
     # Card finalizes the AOL safety marker after CarInterface constructs us.
-    # Activate the icons only once lateral is first active; before that,
-    # stock LKAS11/LFAHDA icon sourcing is used unchanged (see __init__).
-    if self.classic_dash_icons is None and CC.latActive and classic_aol_dash_enabled(self.CP):
+    if self.classic_dash_icons is None and classic_aol_dash_enabled(self.CP):
       self.classic_dash_icons = CanFDDashIcons()
     if self.classic_dash_icons is not None:
       self.classic_lfa_icon = self.classic_dash_icons.update(self.frame, CC.enabled, CC.latActive)
