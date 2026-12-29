@@ -5,7 +5,7 @@ from dataclasses import replace
 import math
 
 from openpilot.starpilot.ui.display_preferences import (
-  AUTO, GPU_LOADING, BRIGHTNESS, CUSTOM_KEYS, DISPLAY_SWITCHES, KEYS, MASTER, MAX_SCREEN_OFF_MINUTES, RETAIN_CAMERA_SATURATION,
+  AUTO, GPU_LOADING, BRIGHTNESS, CUSTOM_KEYS, DISPLAY_SWITCHES, KEYS, MASTER, MAX_SCREEN_OFF_MINUTES, MINIMAL, RETAIN_CAMERA_SATURATION,
   SCREEN_OFF, SCREEN_OFF_DESCRIPTION, SCREEN_OFF_MINUTES, default_value, read_choice,
 )
 from openpilot.starpilot.ui.feature_settings_state import FeatureRow, FeatureSettingsRequest, FeatureSettingsState
@@ -20,11 +20,12 @@ LABELS = {
   "ScreenTimeoutOnroad": "Driving Interaction Timeout",
   SCREEN_OFF: "Turn Off Comma Screen",
   SCREEN_OFF_MINUTES: "On-Road Screen Off Timer",
+  MINIMAL: "Minimal On-Road Layout",
   GPU_LOADING: "Keep Screen On While eGPU Loads",
   RETAIN_CAMERA_SATURATION: "Retain color saturation through all engagement levels",
 }
 AUTO_PREFIX = "display:auto:"
-INDEPENDENT = (SCREEN_OFF, SCREEN_OFF_MINUTES, GPU_LOADING, RETAIN_CAMERA_SATURATION)
+INDEPENDENT = (SCREEN_OFF, SCREEN_OFF_MINUTES, MINIMAL, GPU_LOADING, RETAIN_CAMERA_SATURATION)
 BRIGHTNESS_CHOICES = ("Auto",) + tuple(f"{number}%" for number in range(5, 101))
 TIMEOUT_CHOICES = tuple(f"{number} s" for number in range(5, 61, 5))
 
@@ -71,6 +72,8 @@ class DisplayOwner:
                   "Keep the driving screen awake while an eGPU model loads. Manual Screen Off still takes priority.")
       elif key == SCREEN_OFF_MINUTES:
         reason = "Requires Turn Off Comma Screen. 0 min uses the existing Driving Interaction Timeout."
+      elif key == MINIMAL:
+        reason = "Black driving view with only the speed stack at bottom-left. Screen turns off after 1 minute on-road."
       elif key == RETAIN_CAMERA_SATURATION:
         reason = "Keeps the road camera at full color even when disengaged."
       elif key != MASTER and master.value != 1:

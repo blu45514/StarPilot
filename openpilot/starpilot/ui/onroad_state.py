@@ -265,6 +265,7 @@ class OnroadState:
   speed_display_offset_percent: float = 0.0
   horizon_layout: bool = False
   resume_kph: float | None = None
+  minimal_layout: bool = False
 
   @property
   def display_speed_mps(self) -> float | None:

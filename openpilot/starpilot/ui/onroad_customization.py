@@ -1043,6 +1043,35 @@ def read_customization(params):
     return default_document()
 
 
+MINIMAL_WIDGETS = {"large": ("cruise_limits", "current_speed"), "compact": ("speed_limit", "max_speed")}
+MINIMAL_LARGE_PLACEMENTS = {"cruise_limits": (30, 790), "current_speed": (30, 600)}
+
+
+def minimal_layout_document(document):
+  """Black minimal view: only the speed stack, pinned bottom-left. Saved layout is untouched."""
+  result = copy.deepcopy(document)
+  layouts = result.get("layouts") if type(result) is dict else None
+  if type(layouts) is not dict:
+    return result
+  for profile, keep in MINIMAL_WIDGETS.items():
+    widgets = layouts.get(profile)
+    if type(widgets) is not dict:
+      continue
+    for key, placement in widgets.items():
+      if type(placement) is dict:
+        placement["enabled"] = key in keep
+  large = layouts.get("large")
+  if type(large) is dict:
+    for key, (x, y) in MINIMAL_LARGE_PLACEMENTS.items():
+      placement = large.get(key)
+      if type(placement) is dict:
+        placement["x"], placement["y"] = x, y
+    speed = large.get("current_speed")
+    if type(speed) is dict and "scale" in speed:
+      speed["scale"] = 75
+  return result
+
+
 def placement(document, profile, widget):
   return document['layouts'][str(profile)][widget]
 

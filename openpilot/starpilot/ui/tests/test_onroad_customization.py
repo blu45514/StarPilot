@@ -12,7 +12,7 @@ import pytest
 
 from openpilot.starpilot.ui.appearance_preferences import OnroadAppearance
 from openpilot.starpilot.ui.onroad_customization import (
-  CLOCK_WIDGET, DEFAULT_WIDGET_ORDER, MAX_BYTES, STOPPED_TIMER_WIDGET, customization_metadata, default_document, offset, read_customization,
+  CLOCK_WIDGET, DEFAULT_WIDGET_ORDER, MAX_BYTES, STOPPED_TIMER_WIDGET, customization_metadata, default_document, minimal_layout_document, offset, read_customization,
   validate_document, camera_widgets, decode_document, widget_bounds, widget_palette, rgba, set_show_max_speed, widget_size)
 from openpilot.starpilot.ui.onroad_compact_widgets import CompactHudRenderer
 from openpilot.starpilot.ui.onroad_large_widgets import CurrentSpeedHud, UnifiedSpeedWidget, SteeringWheelWidget
@@ -22,6 +22,22 @@ from openpilot.starpilot.ui.presentation import Profile
 from openpilot.starpilot.ui.road_colors import lead_marker_color
 from openpilot.starpilot.ui.tests.test_unified_speed_native import foreground_calls
 from openpilot.starpilot.ui.large_speed_geometry import moved_speed_box
+
+
+def test_minimal_layout_document_keeps_only_speed_stack_bottom_left():
+  doc = default_document()
+  minimal = minimal_layout_document(doc)
+  large = minimal['layouts']['large']
+  assert large['cruise_limits']['enabled'] and large['current_speed']['enabled']
+  assert (large['cruise_limits']['x'], large['cruise_limits']['y']) == (30, 790)
+  assert (large['current_speed']['x'], large['current_speed']['y']) == (30, 600)
+  assert all(not pos['enabled'] for key, pos in large.items() if key not in ('cruise_limits', 'current_speed'))
+  compact = minimal['layouts']['compact']
+  assert compact['speed_limit']['enabled'] and compact['max_speed']['enabled']
+  assert all(not pos['enabled'] for key, pos in compact.items() if key not in ('speed_limit', 'max_speed'))
+  # The saved/default document is untouched (minimal is a runtime override only).
+  assert (doc['layouts']['large']['cruise_limits']['x'], doc['layouts']['large']['cruise_limits']['y']) == (1868, 60)
+  assert validate_document(minimal)['layouts']['large']['cruise_limits']['enabled']
 
 
 def test_lead_marker_color_is_optional_and_kept_per_profile():

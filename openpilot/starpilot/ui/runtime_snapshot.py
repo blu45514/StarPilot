@@ -4,7 +4,8 @@ No message default, missing drive history, or old onroad message is presented as
 an observed value. This module has no transport construction or write path.
 """
 
-from openpilot.starpilot.ui.onroad_customization import STOPPED_TIMER_WIDGET, default_document, placement, read_customization
+from openpilot.starpilot.ui.display_preferences import MINIMAL, read_choice
+from openpilot.starpilot.ui.onroad_customization import STOPPED_TIMER_WIDGET, default_document, minimal_layout_document, placement, read_customization
 # Temporary old-route replay compatibility; remove with the marked hook below.
 from openpilot.starpilot.ui.old_starpilot_route_shim import speed_limit_fallback
 
@@ -354,6 +355,7 @@ class RuntimeSnapshotAdapter:
     self.home_stats = home_stats
     self._customization_value = default_document()
     self._appearance_value = OnroadAppearance()
+    self._minimal_layout = False
     self._appearance_read_ns: int | None = None
     self._slc_offset_schedule = None
     # A second screen (Android Auto) swaps in its own display choices before anything uses them.
@@ -518,6 +520,11 @@ class RuntimeSnapshotAdapter:
         self._slc_offset_schedule = None
       if self.appearance_override is not None:
         self._appearance_value = self.appearance_override(self._appearance_value)
+      minimal = read_choice(self.ui_state.params, MINIMAL, large=True)
+      self._minimal_layout = bool(minimal.valid and minimal.value == 1)
+      if self._minimal_layout:
+        self._appearance_value = replace(self._appearance_value, camera_view=CameraViewChoice.NONE)
+        self._customization_value = minimal_layout_document(self._customization_value)
       self._appearance_read_ns = now_ns
     ui, params = self.ui_state, self.ui_state.params
     if getattr(ui, "replay_clock", None) is None:
@@ -1014,6 +1021,7 @@ class RuntimeSnapshotAdapter:
                          engaged=display_lat_active or display_long_active or longitudinal_overridden, camera_available=started,
                          speed_mps=raw_speed, cruise_kph=cruise, resume_kph=resume_kph, speed_limit=observation,
                          speed_display_offset_percent=self._customization_value.get("speedDisplayOffset", 0.),
+                         minimal_layout=self._minimal_layout,
                          appearance=self._appearance_value, customization=self._customization_value,
                          alert=alert, metric=bool(ui.is_metric), slc_offset_schedule=self._slc_offset_schedule,
                          experimental_available=False,

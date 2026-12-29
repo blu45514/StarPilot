@@ -12,7 +12,7 @@ import unittest
 from openpilot.common.params import Params
 from openpilot.starpilot.ui import display_compact
 from openpilot.starpilot.ui.display_owner import DisplayOwner
-from openpilot.starpilot.ui.display_preferences import MASTER, RETAIN_CAMERA_SATURATION, SCREEN_OFF, read_choice, read_preferences
+from openpilot.starpilot.ui.display_preferences import MASTER, MINIMAL, RETAIN_CAMERA_SATURATION, SCREEN_OFF, read_choice, read_preferences
 from openpilot.starpilot.ui.feature_settings_state import (
   FEATURE_CONTROL_LEFT, FEATURE_CONTROL_RIGHT, FEATURE_ROW_HEIGHT, FEATURE_VISIBLE_ROWS,
   FeatureInput, FeatureSettingsRequest, feature_page_rows, feature_row_top, row_change,
@@ -394,6 +394,27 @@ class DisplaySettingsTests(unittest.TestCase):
     self.assertTrue(prefs.retain_camera_saturation)
     Path(self.params.get_param_path(key)).write_bytes(b"2")
     self.assertFalse(read_preferences(self.params, large=True).retain_camera_saturation)
+
+  def test_minimal_layout_is_independent_and_forces_one_minute_screen_off(self):
+    self.assertEqual(self.params.get_type(MINIMAL).name, "BOOL")
+    for profile in Profile:
+      row = self.row(MINIMAL, profile)
+      self.assertEqual((row.value, row.default_value, row.choices), ("Off", "Off", ("Off", "On")))
+      self.assertTrue(row.available)
+    prefs = read_preferences(self.params, large=True)
+    self.assertFalse(prefs.minimal_layout)
+    self.assertFalse(prefs.turn_off_screen)
+    self.assertEqual(prefs.screen_off_minutes, 0)
+    self.assertTrue(self.owner.apply(self.request(MINIMAL)))
+    timer = self.row("OnroadScreenOffMinutes")
+    self.assertTrue(self.owner.apply(FeatureSettingsRequest(timer.key, timer.source, "5 min")))
+    prefs = read_preferences(self.params, large=False)
+    self.assertTrue(prefs.minimal_layout)
+    self.assertTrue(prefs.turn_off_screen)
+    self.assertEqual(prefs.screen_off_minutes, 1)
+    self.assertFalse(prefs.enabled)
+    Path(self.params.get_param_path(MINIMAL)).write_bytes(b"2")
+    self.assertFalse(read_preferences(self.params, large=True).minimal_layout)
 
   def test_screen_off_is_independent_default_off_persistent_and_source_guarded(self):
     for profile in Profile:
