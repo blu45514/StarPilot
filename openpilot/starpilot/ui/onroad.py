@@ -564,13 +564,15 @@ class OnroadView:
     if not state.minimal_layout:
       self._traffic_badge(state, 56 + 45 * int(label is not None))
     curvature = active_curve_curvature(state)
-    if curvature is None and not state.alert.critical and state.alert.size == AlertSize.NONE and not state.customization.get("disableBorderAnimations") and not state.minimal_layout:
+    if (curvature is None and not state.alert.critical and state.alert.size == AlertSize.NONE and
+        not state.customization.get("disableBorderAnimations") and not state.minimal_layout):
       render_glow(road, state, border_width=stroke, time_s=state.observed_ns / 1e9 if state.observed_ns else rl.get_time(),
                   phase=getattr(self, "_curve_glow_phase", None))
     if not state.minimal_layout:
       rl.draw_rectangle_lines_ex(frame, stroke, rl.BLACK)
       self.status_edge.draw(road, 10, stroke, edge, state.alert.size != AlertSize.NONE or state.alert.critical,
-                            customization=state.customization, curvature=curvature, longitudinal_active=state.longitudinal_active, boost=state.extra_boost_active,
+                            customization=state.customization, curvature=curvature,
+                            longitudinal_active=state.longitudinal_active, boost=state.extra_boost_active,
                             boost_allowed=boost_display_allowed(state),
                             halves=half_colors(state, state.observed_ns / 1e9 if state.observed_ns else rl.get_time()))
       self._preview_badge(state)

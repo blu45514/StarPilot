@@ -12,8 +12,8 @@ import pytest
 
 from openpilot.starpilot.ui.appearance_preferences import OnroadAppearance
 from openpilot.starpilot.ui.onroad_customization import (
-  CLOCK_WIDGET, DEFAULT_WIDGET_ORDER, MAX_BYTES, STOPPED_TIMER_WIDGET, customization_metadata, default_document, minimal_layout_document, offset, read_customization,
-  validate_document, camera_widgets, decode_document, widget_bounds, widget_palette, rgba, set_show_max_speed, widget_size)
+  CLOCK_WIDGET, DEFAULT_WIDGET_ORDER, MAX_BYTES, STOPPED_TIMER_WIDGET, customization_metadata, default_document, minimal_layout_document,
+  offset, read_customization, validate_document, camera_widgets, decode_document, widget_bounds, widget_palette, rgba, set_show_max_speed, widget_size)
 from openpilot.starpilot.ui.onroad_compact_widgets import CompactHudRenderer
 from openpilot.starpilot.ui.onroad_large_widgets import CurrentSpeedHud, UnifiedSpeedWidget, SteeringWheelWidget
 from openpilot.starpilot.ui.onroad_state import (
