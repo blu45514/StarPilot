@@ -545,7 +545,7 @@ class Controls:
     else:
       self.lateral_pause.refresh(pause_now_ns)
     pause_allowed = True
-    if self.lateral_pause.settings.speed_mps > 0:
+    if self.lateral_pause.settings.speed_mps > 0 or self.lateral_pause.settings.angle_deg > 0:
       device = self.sm['deviceState']
       device_ns = int(self.sm.logMonoTime['deviceState'])
       pause_drive = (
@@ -561,7 +561,8 @@ class Controls:
         else 0
       )
       pause_source = int(self.sm.logMonoTime['carState']) if (self.sm.seen['carState'] and self.sm.alive['carState'] and self.sm.valid['carState']) else 0
-      pause_allowed = self.lateral_pause.allowed(CS, now_ns=pause_now_ns, source_ns=pause_source, drive_id=pause_drive)
+      pause_allowed = self.lateral_pause.allowed(CS, now_ns=pause_now_ns, source_ns=pause_source, drive_id=pause_drive,
+                                                 steering_angle_deg=math.degrees(steer_angle_without_offset))
 
     CC.latActive = bool(CC.latActive and pause_allowed)
 

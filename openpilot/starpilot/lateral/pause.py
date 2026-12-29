@@ -14,6 +14,12 @@ class PauseSettings:
   speed_mps: float = 0.0
   signal_only: bool = False
   delay_s: float = 0.0
+  # Driver-turn pause: while the driver is turning the wheel at least
+  # angle_deg (calibrated) against the assistance, pause steering output
+  # until the turn input has been gone for angle_resume_s. Hard-coded for
+  # now (no registered tunable params); 0 deg disables it.
+  angle_deg: float = 15.0
+  angle_resume_s: float = 0.2
 
 
 def read_settings(params) -> PauseSettings | None:
@@ -48,6 +54,8 @@ class LateralPause:
     self._minimum = math.inf
     self._release_ns = 0
     self._last_ns = 0
+    self._angle_paused = False
+    self._angle_release_ns = 0
 
   def refresh(self, now_ns: int) -> None:
     if self.params is not None and (now_ns < self._refresh_ns or now_ns - self._refresh_ns >= 1_000_000_000):
@@ -59,11 +67,9 @@ class LateralPause:
       self.reset()
       self.settings = settings
 
-  def allowed(self, cs, *, now_ns: int, source_ns: int, drive_id: int | None = None) -> bool:
+  def allowed(self, cs, *, now_ns: int, source_ns: int, drive_id: int | None = None,
+              steering_angle_deg: float | None = None) -> bool:
     self.refresh(now_ns)
-    if self.settings.speed_mps == 0:
-      self.reset()
-      return True
     if now_ns < self._last_ns:
       self.reset()
       return False
@@ -77,15 +83,40 @@ class LateralPause:
         self._last_ns = now_ns
     if (not cs.canValid or cs.canTimeout or not math.isfinite(cs.vEgo) or
         not 0 < source_ns <= now_ns or now_ns - source_ns > 250_000_000):
+      self._angle_release_ns = 0
       return False
-    signal = bool(cs.leftBlinker or cs.rightBlinker)
-    if signal:
-      self._minimum = min(self._minimum, cs.vEgo) if self._blinker else cs.vEgo
+    speed_allowed = True
+    if self.settings.speed_mps > 0:
+      signal = bool(cs.leftBlinker or cs.rightBlinker)
+      if signal:
+        self._minimum = min(self._minimum, cs.vEgo) if self._blinker else cs.vEgo
+        self._release_ns = 0
+      elif self._blinker:
+        self._release_ns = now_ns
+      self._blinker = signal
+      delayed = (self.settings.signal_only and self._release_ns > 0 and
+                 self._minimum < self.settings.speed_mps / 2 and
+                 now_ns - self._release_ns < self.settings.delay_s * 1e9)
+      speed_allowed = bool((cs.vEgo >= self.settings.speed_mps or self.settings.signal_only and not signal) and not delayed)
+    else:
+      self._blinker = False
+      self._minimum = math.inf
       self._release_ns = 0
-    elif self._blinker:
-      self._release_ns = now_ns
-    self._blinker = signal
-    delayed = (self.settings.signal_only and self._release_ns > 0 and
-               self._minimum < self.settings.speed_mps / 2 and
-               now_ns - self._release_ns < self.settings.delay_s * 1e9)
-    return bool((cs.vEgo >= self.settings.speed_mps or self.settings.signal_only and not signal) and not delayed)
+    angle_allowed = True
+    if self.settings.angle_deg > 0:
+      # Driver-turned-against-assistance: large calibrated wheel angle with
+      # driver torque present. Angle alone is not enough (assistance itself
+      # turns the wheel that far in curves).
+      turned = (steering_angle_deg is not None and math.isfinite(steering_angle_deg) and
+                abs(steering_angle_deg) >= self.settings.angle_deg and bool(getattr(cs, 'steeringPressed', False)))
+      if turned:
+        self._angle_paused = True
+        self._angle_release_ns = 0
+      elif self._angle_paused:
+        if self._angle_release_ns == 0:
+          self._angle_release_ns = now_ns
+        elif now_ns - self._angle_release_ns >= self.settings.angle_resume_s * 1e9:
+          self._angle_paused = False
+          self._angle_release_ns = 0
+      angle_allowed = not self._angle_paused
+    return bool(speed_allowed and angle_allowed)

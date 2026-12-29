@@ -507,6 +507,27 @@ class LaneRuntimeTests(unittest.TestCase):
       Path(params.get_param_path('PauseLateralSpeed')).write_bytes(b'nan')
       self.assertIsNone(read_pause(params))
 
+  def test_steering_angle_pause_requires_driver_torque_and_resumes_after_input_delay(self):
+    from openpilot.starpilot.lateral.pause import LateralPause, PauseSettings
+    state = SimpleNamespace(vEgo=20., leftBlinker=False, rightBlinker=False, canValid=True, canTimeout=False, steeringPressed=False)
+    pause = LateralPause(PauseSettings())
+    now = 1_000_000_000
+    # Angle alone (assistance itself steering through a curve) never pauses.
+    self.assertTrue(pause.allowed(state, now_ns=now, source_ns=now, steering_angle_deg=30.))
+    # Driver turning against assistance pauses immediately.
+    state.steeringPressed = True
+    self.assertFalse(pause.allowed(state, now_ns=now + 10_000_000, source_ns=now + 10_000_000, steering_angle_deg=20.))
+    # Still turned with torque: stays paused and the release timer keeps resetting.
+    self.assertFalse(pause.allowed(state, now_ns=now + 100_000_000, source_ns=now + 100_000_000, steering_angle_deg=18.))
+    # Input gone: resume only after 200 ms sustained.
+    state.steeringPressed = False
+    self.assertFalse(pause.allowed(state, now_ns=now + 110_000_000, source_ns=now + 110_000_000, steering_angle_deg=25.))
+    self.assertFalse(pause.allowed(state, now_ns=now + 300_000_000, source_ns=now + 300_000_000, steering_angle_deg=25.))
+    self.assertTrue(pause.allowed(state, now_ns=now + 310_000_000, source_ns=now + 310_000_000, steering_angle_deg=25.))
+    # Torque without the angle does not pause.
+    state.steeringPressed = True
+    self.assertTrue(pause.allowed(state, now_ns=now + 320_000_000, source_ns=now + 320_000_000, steering_angle_deg=10.))
+
   def test_invalid_saved_pause_settings_preserve_committed_delay(self):
     from openpilot.starpilot.lateral.pause import LateralPause, PauseSettings, read_settings as read_pause
     with OpenpilotPrefix():
