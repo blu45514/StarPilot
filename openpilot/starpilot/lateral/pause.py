@@ -14,10 +14,11 @@ class PauseSettings:
   speed_mps: float = 0.0
   signal_only: bool = False
   delay_s: float = 0.0
-  # Driver-turn pause: while the driver is turning the wheel at least
-  # angle_deg (calibrated) against the assistance, pause steering output
-  # until the turn input has been gone for angle_resume_s. Hard-coded for
-  # now (no registered tunable params); 0 deg disables it.
+  # Driver-turn pause: while the driver torque fights the turn direction
+  # at at least angle_deg (calibrated), pause steering output until the
+  # fight has been gone for angle_resume_s. Same-sign (helping) driver
+  # torque never pauses. Hard-coded for now (no registered tunable
+  # params); 0 deg disables it.
   angle_deg: float = 15.0
   angle_resume_s: float = 0.2
 
@@ -68,7 +69,7 @@ class LateralPause:
       self.settings = settings
 
   def allowed(self, cs, *, now_ns: int, source_ns: int, drive_id: int | None = None,
-              steering_angle_deg: float | None = None) -> bool:
+              steering_angle_deg: float | None = None, steering_torque_eps: float | None = None) -> bool:
     self.refresh(now_ns)
     if now_ns < self._last_ns:
       self.reset()
@@ -104,11 +105,17 @@ class LateralPause:
       self._release_ns = 0
     angle_allowed = True
     if self.settings.angle_deg > 0:
-      # Driver-turned-against-assistance: large calibrated wheel angle with
-      # driver torque present. Angle alone is not enough (assistance itself
-      # turns the wheel that far in curves).
+      # Driver fighting the turn: large calibrated wheel angle, driver
+      # torque present, and torque opposing the turn direction. Helping
+      # torque (same sign as the angle; ~98% of real pressed-and-turned
+      # samples) must never pause, or the driver has to complete every
+      # tight turn unaided. Angle alone is not enough (assistance itself
+      # turns the wheel that far in curves). Without an analog torque
+      # sample, fall back to angle+pressed (previous behavior).
       turned = (steering_angle_deg is not None and math.isfinite(steering_angle_deg) and
-                abs(steering_angle_deg) >= self.settings.angle_deg and bool(getattr(cs, 'steeringPressed', False)))
+                abs(steering_angle_deg) >= self.settings.angle_deg and bool(getattr(cs, 'steeringPressed', False)) and
+                (steering_torque_eps is None or not math.isfinite(steering_torque_eps) or
+                 steering_torque_eps * steering_angle_deg < 0))
       if turned:
         self._angle_paused = True
         self._angle_release_ns = 0

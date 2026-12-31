@@ -562,7 +562,8 @@ class Controls:
       )
       pause_source = int(self.sm.logMonoTime['carState']) if (self.sm.seen['carState'] and self.sm.alive['carState'] and self.sm.valid['carState']) else 0
       pause_allowed = self.lateral_pause.allowed(CS, now_ns=pause_now_ns, source_ns=pause_source, drive_id=pause_drive,
-                                                 steering_angle_deg=math.degrees(steer_angle_without_offset))
+                                                 steering_angle_deg=math.degrees(steer_angle_without_offset),
+                                                 steering_torque_eps=getattr(CS, "steeringTorqueEps", None))
 
     CC.latActive = bool(CC.latActive and pause_allowed)
 

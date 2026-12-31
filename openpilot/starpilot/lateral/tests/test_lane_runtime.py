@@ -528,6 +528,29 @@ class LaneRuntimeTests(unittest.TestCase):
     state.steeringPressed = True
     self.assertTrue(pause.allowed(state, now_ns=now + 320_000_000, source_ns=now + 320_000_000, steering_angle_deg=10.))
 
+  def test_steering_angle_pause_only_when_driver_torque_fights_turn_direction(self):
+    from openpilot.starpilot.lateral.pause import LateralPause, PauseSettings
+    state = SimpleNamespace(vEgo=8., leftBlinker=False, rightBlinker=False, canValid=True, canTimeout=False, steeringPressed=True)
+    pause = LateralPause(PauseSettings())
+    now = 1_000_000_000
+    # Helping torque (same sign as the turn) never pauses, however long or deep the turn.
+    for tick in (0, 1_000_000_000, 5_000_000_000):
+      self.assertTrue(pause.allowed(state, now_ns=now + tick, source_ns=now + tick,
+                                    steering_angle_deg=-120., steering_torque_eps=-12.))
+    # Fighting torque (opposite sign) pauses immediately.
+    self.assertFalse(pause.allowed(state, now_ns=now + 5_010_000_000, source_ns=now + 5_010_000_000,
+                                   steering_angle_deg=-120., steering_torque_eps=8.))
+    # Stop opposing (torque flips to helping) mid-turn: resume after 200 ms, no centring needed.
+    self.assertFalse(pause.allowed(state, now_ns=now + 5_020_000_000, source_ns=now + 5_020_000_000,
+                                   steering_angle_deg=-120., steering_torque_eps=-2.))
+    self.assertFalse(pause.allowed(state, now_ns=now + 5_210_000_000, source_ns=now + 5_210_000_000,
+                                   steering_angle_deg=-120., steering_torque_eps=-2.))
+    self.assertTrue(pause.allowed(state, now_ns=now + 5_230_000_000, source_ns=now + 5_230_000_000,
+                                  steering_angle_deg=-120., steering_torque_eps=-2.))
+    # Zero torque is not fighting either.
+    self.assertTrue(pause.allowed(state, now_ns=now + 5_240_000_000, source_ns=now + 5_240_000_000,
+                                  steering_angle_deg=-120., steering_torque_eps=0.))
+
   def test_invalid_saved_pause_settings_preserve_committed_delay(self):
     from openpilot.starpilot.lateral.pause import LateralPause, PauseSettings, read_settings as read_pause
     with OpenpilotPrefix():
