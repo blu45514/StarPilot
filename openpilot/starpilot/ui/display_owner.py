@@ -73,7 +73,7 @@ class DisplayOwner:
       elif key == SCREEN_OFF_MINUTES:
         reason = "Requires Turn Off Comma Screen. 0 min uses the existing Driving Interaction Timeout."
       elif key == MINIMAL:
-        reason = "Black driving view with only the speed stack at bottom-left. Screen turns off after 1 minute on-road."
+        reason = "Black driving view with only the speed stack at bottom-left. Screen stays on while minimal is active."
       elif key == RETAIN_CAMERA_SATURATION:
         reason = "Keeps the road camera at full color even when disengaged."
       elif key != MASTER and master.value != 1:

@@ -13,7 +13,6 @@ GPU_LOADING = "KeepScreenOnGpuLoading"
 SCREEN_OFF = "TurnOffCommaScreen"
 SCREEN_OFF_MINUTES = "OnroadScreenOffMinutes"
 MINIMAL = "MinimalOnroadLayout"
-MINIMAL_SCREEN_OFF_MINUTES = 1
 RETAIN_CAMERA_SATURATION = "RetainCameraSaturation"
 MAX_SCREEN_OFF_MINUTES = 30
 CUSTOM_KEYS = (*BRIGHTNESS, *TIMEOUTS)
@@ -107,10 +106,11 @@ def read_preferences(params: Any, *, large: bool) -> DisplayPreferences:
   minimal = read_choice(params, MINIMAL, large=large)
   minimal_layout = minimal.valid and minimal.value == 1
   if minimal_layout:
-    # Minimal keeps the screen for a short on-road window (settings edits, reverting
-    # to the default view), then the usual screen-off timer takes over.
-    turn_off_screen = True
-    screen_off_minutes = MINIMAL_SCREEN_OFF_MINUTES
+    # Minimal is an always-visible driving view: never auto-turn the screen
+    # off while it is active, regardless of the saved screen-off choices.
+    # (A manual screen-off toggle still works.)
+    turn_off_screen = False
+    screen_off_minutes = 0
   if not master.valid or master.value != 1:
     return DisplayPreferences(keep_screen_on_gpu_loading=keep_gpu, turn_off_screen=turn_off_screen,
                               driving_timeout=default_value("ScreenTimeoutOnroad", large=large),

@@ -395,7 +395,7 @@ class DisplaySettingsTests(unittest.TestCase):
     Path(self.params.get_param_path(key)).write_bytes(b"2")
     self.assertFalse(read_preferences(self.params, large=True).retain_camera_saturation)
 
-  def test_minimal_layout_is_independent_and_forces_one_minute_screen_off(self):
+  def test_minimal_layout_is_independent_and_never_auto_turns_screen_off(self):
     self.assertEqual(self.params.get_type(MINIMAL).name, "BOOL")
     for profile in Profile:
       row = self.row(MINIMAL, profile)
@@ -408,10 +408,11 @@ class DisplaySettingsTests(unittest.TestCase):
     self.assertTrue(self.owner.apply(self.request(MINIMAL)))
     timer = self.row("OnroadScreenOffMinutes")
     self.assertTrue(self.owner.apply(FeatureSettingsRequest(timer.key, timer.source, "5 min")))
+    self.assertTrue(self.owner.apply(self.request(SCREEN_OFF)))
     prefs = read_preferences(self.params, large=False)
     self.assertTrue(prefs.minimal_layout)
-    self.assertTrue(prefs.turn_off_screen)
-    self.assertEqual(prefs.screen_off_minutes, 1)
+    self.assertFalse(prefs.turn_off_screen)
+    self.assertEqual(prefs.screen_off_minutes, 0)
     self.assertFalse(prefs.enabled)
     Path(self.params.get_param_path(MINIMAL)).write_bytes(b"2")
     self.assertFalse(read_preferences(self.params, large=True).minimal_layout)
