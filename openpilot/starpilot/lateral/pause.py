@@ -14,11 +14,13 @@ class PauseSettings:
   speed_mps: float = 0.0
   signal_only: bool = False
   delay_s: float = 0.0
-  # Driver-turn pause: while the driver torque fights the turn direction
-  # at at least angle_deg (calibrated), pause steering output until the
-  # fight has been gone for angle_resume_s. Same-sign (helping) driver
-  # torque never pauses. Hard-coded for now (no registered tunable
-  # params); 0 deg disables it.
+  # Driver-turn pause: while the driver torque fights the assistance,
+  # pause steering output until the fight has been gone for
+  # angle_resume_s. Fighting means opposing the turn direction at
+  # angle_deg (calibrated) or opposing the applied steering torque at
+  # any angle. Helping (same-sign) driver torque never pauses.
+  # Hard-coded for now (no registered tunable params); 0 deg disables
+  # the angle path.
   angle_deg: float = 15.0
   angle_resume_s: float = 0.2
 
@@ -57,6 +59,7 @@ class LateralPause:
     self._last_ns = 0
     self._angle_paused = False
     self._angle_release_ns = 0
+    self._applied_pause = False
 
   def refresh(self, now_ns: int) -> None:
     if self.params is not None and (now_ns < self._refresh_ns or now_ns - self._refresh_ns >= 1_000_000_000):
@@ -69,7 +72,8 @@ class LateralPause:
       self.settings = settings
 
   def allowed(self, cs, *, now_ns: int, source_ns: int, drive_id: int | None = None,
-              steering_angle_deg: float | None = None, steering_torque_eps: float | None = None) -> bool:
+              steering_angle_deg: float | None = None, steering_torque_eps: float | None = None,
+              applied_torque: float | None = None) -> bool:
     self.refresh(now_ns)
     if now_ns < self._last_ns:
       self.reset()
@@ -105,25 +109,39 @@ class LateralPause:
       self._release_ns = 0
     angle_allowed = True
     if self.settings.angle_deg > 0:
-      # Driver fighting the turn: large calibrated wheel angle, driver
-      # torque present, and torque opposing the turn direction. Helping
-      # torque (same sign as the angle; ~98% of real pressed-and-turned
-      # samples) must never pause, or the driver has to complete every
-      # tight turn unaided. Angle alone is not enough (assistance itself
-      # turns the wheel that far in curves). Without an analog torque
-      # sample, fall back to angle+pressed (previous behavior).
-      turned = (steering_angle_deg is not None and math.isfinite(steering_angle_deg) and
-                abs(steering_angle_deg) >= self.settings.angle_deg and bool(getattr(cs, 'steeringPressed', False)) and
-                (steering_torque_eps is None or not math.isfinite(steering_torque_eps) or
-                 steering_torque_eps * steering_angle_deg < 0))
-      if turned:
+      # Driver fighting the assistance, two ways:
+      # 1. Against the turn direction at large calibrated angle.
+      # 2. Against the applied steering torque at any angle (the driver
+      #    turns one way while AOL unwinds the other; angle-sign alone
+      #    misses this entirely - in drive logs it accounted for every
+      #    long fight episode). Helping torque (same sign as the angle;
+      #    ~98% of real pressed-and-turned samples) must never pause, or
+      #    the driver has to complete every tight turn unaided. Without
+      #    an analog torque sample, path 1 falls back to angle+pressed.
+      pressed = bool(getattr(cs, 'steeringPressed', False))
+      fight_angle = (steering_angle_deg is not None and math.isfinite(steering_angle_deg) and
+                     abs(steering_angle_deg) >= self.settings.angle_deg and pressed and
+                     (steering_torque_eps is None or not math.isfinite(steering_torque_eps) or
+                      steering_torque_eps * steering_angle_deg < 0))
+      fight_applied = (applied_torque is not None and math.isfinite(applied_torque) and abs(applied_torque) > 0.1 and
+                       pressed and steering_torque_eps is not None and math.isfinite(steering_torque_eps) and
+                       steering_torque_eps * applied_torque < 0)
+      if fight_angle or fight_applied:
         self._angle_paused = True
         self._angle_release_ns = 0
+        self._applied_pause = self._applied_pause or fight_applied
       elif self._angle_paused:
-        if self._angle_release_ns == 0:
+        # An applied-torque pause stays latched until the driver releases
+        # the wheel: applied torque is ~0 while paused, so the fight
+        # signal alone would resume into 200 ms re-engagement pulses
+        # for as long as the driver keeps opposing.
+        if self._applied_pause and pressed:
+          self._angle_release_ns = 0
+        elif self._angle_release_ns == 0:
           self._angle_release_ns = now_ns
         elif now_ns - self._angle_release_ns >= self.settings.angle_resume_s * 1e9:
           self._angle_paused = False
+          self._applied_pause = False
           self._angle_release_ns = 0
       angle_allowed = not self._angle_paused
     return bool(speed_allowed and angle_allowed)

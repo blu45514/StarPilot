@@ -551,6 +551,33 @@ class LaneRuntimeTests(unittest.TestCase):
     self.assertTrue(pause.allowed(state, now_ns=now + 5_240_000_000, source_ns=now + 5_240_000_000,
                                   steering_angle_deg=-120., steering_torque_eps=0.))
 
+  def test_steering_angle_pause_when_driver_torque_opposes_applied_torque(self):
+    from openpilot.starpilot.lateral.pause import LateralPause, PauseSettings
+    state = SimpleNamespace(vEgo=2., leftBlinker=False, rightBlinker=False, canValid=True, canTimeout=False, steeringPressed=True)
+    pause = LateralPause(PauseSettings())
+    now = 1_000_000_000
+    # Driver turning one way (torque same-sign as angle, i.e. helping the
+    # turn) while AOL applies saturated torque the other way: pause at any angle.
+    self.assertTrue(pause.allowed(state, now_ns=now, source_ns=now,
+                                  steering_angle_deg=-120., steering_torque_eps=-12., applied_torque=-1.))
+    self.assertFalse(pause.allowed(state, now_ns=now + 10_000_000, source_ns=now + 10_000_000,
+                                   steering_angle_deg=-120., steering_torque_eps=-12., applied_torque=1.))
+    # While paused applied torque is ~0 and the driver keeps opposing: stay
+    # latched (no 200 ms pulse re-engagement) until the grip is released.
+    self.assertFalse(pause.allowed(state, now_ns=now + 1_000_000_000, source_ns=now + 1_000_000_000,
+                                   steering_angle_deg=-150., steering_torque_eps=-10., applied_torque=0.))
+    state.steeringPressed = False
+    self.assertFalse(pause.allowed(state, now_ns=now + 1_010_000_000, source_ns=now + 1_010_000_000,
+                                   steering_angle_deg=-150., steering_torque_eps=0., applied_torque=0.))
+    self.assertFalse(pause.allowed(state, now_ns=now + 1_200_000_000, source_ns=now + 1_200_000_000,
+                                   steering_angle_deg=-150., steering_torque_eps=0., applied_torque=0.))
+    self.assertTrue(pause.allowed(state, now_ns=now + 1_220_000_000, source_ns=now + 1_220_000_000,
+                                  steering_angle_deg=-150., steering_torque_eps=0., applied_torque=0.))
+    # Opposing torque below the applied threshold does not pause.
+    state.steeringPressed = True
+    self.assertTrue(pause.allowed(state, now_ns=now + 1_230_000_000, source_ns=now + 1_230_000_000,
+                                  steering_angle_deg=-10., steering_torque_eps=-12., applied_torque=0.05))
+
   def test_invalid_saved_pause_settings_preserve_committed_delay(self):
     from openpilot.starpilot.lateral.pause import LateralPause, PauseSettings, read_settings as read_pause
     with OpenpilotPrefix():
