@@ -564,8 +564,7 @@ class Controls:
       pause_allowed = self.lateral_pause.allowed(CS, now_ns=pause_now_ns, source_ns=pause_source, drive_id=pause_drive,
                                                  steering_angle_deg=math.degrees(steer_angle_without_offset),
                                                  steering_torque_eps=getattr(CS, "steeringTorqueEps", None),
-                                                 applied_torque=(getattr(getattr(self.sm['carControl'], "actuators", None), "torque", None)
-                                                               if self.sm.seen['carControl'] else None))
+                                                 applied_torque=getattr(self, "_prev_applied_torque", None))
 
     CC.latActive = bool(CC.latActive and pause_allowed)
 
@@ -983,6 +982,7 @@ class Controls:
         diagnostic_observer.disabled = True
         diagnostic_observer.pending = None
     self.aol_previous_lateral_active = bool(CC.latActive)
+    self._prev_applied_torque = float(CC.actuators.torque)
     if cycle_timing is not None:
       cycle_timing.mark()
     return CC, lac_log
